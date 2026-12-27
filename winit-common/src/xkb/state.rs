@@ -15,6 +15,9 @@ use super::XKBXH;
 use super::keymap::XkbKeymap;
 use super::{XKBH, make_string_with};
 
+/// xkbcommon's virtual modifier name for Hyper (`XKB_VMOD_NAME_HYPER`).
+const XKB_VMOD_NAME_HYPER: &[u8] = b"Hyper\0";
+
 #[derive(Debug)]
 pub struct XkbState {
     state: NonNull<xkb_state>,
@@ -131,6 +134,7 @@ impl XkbState {
         self.modifiers.caps_lock = self.mod_name_is_active(xkb::XKB_MOD_NAME_CAPS);
         self.modifiers.logo = self.mod_name_is_active(xkb::XKB_MOD_NAME_LOGO);
         self.modifiers.num_lock = self.mod_name_is_active(xkb::XKB_MOD_NAME_NUM);
+        self.modifiers.hyper = self.mod_name_is_active(XKB_VMOD_NAME_HYPER);
     }
 
     /// Check if the modifier is active within xkb.
@@ -176,6 +180,8 @@ pub struct ModifiersState {
     pub logo: bool,
     /// The "Num lock" key
     pub num_lock: bool,
+    /// The "hyper" key (XKB virtual modifier `Hyper`)
+    pub hyper: bool,
 }
 
 impl From<ModifiersState> for winit_core::keyboard::ModifiersState {
@@ -185,6 +191,7 @@ impl From<ModifiersState> for winit_core::keyboard::ModifiersState {
         to_mods.set(winit_core::keyboard::ModifiersState::CONTROL, mods.ctrl);
         to_mods.set(winit_core::keyboard::ModifiersState::ALT, mods.alt);
         to_mods.set(winit_core::keyboard::ModifiersState::META, mods.logo);
+        to_mods.set(winit_core::keyboard::ModifiersState::HYPER, mods.hyper);
         to_mods
     }
 }

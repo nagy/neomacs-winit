@@ -396,6 +396,8 @@ bitflags! {
         const ALT = 0b100 << 6;
         /// This is the "windows" key on PC and "command" key on Mac.
         const META = 0b100 << 9;
+        /// The "hyper" key.
+        const HYPER = 0b100 << 12;
         #[deprecated = "use META instead"]
         const SUPER = Self::META.bits();
     }
@@ -420,6 +422,11 @@ impl ModifiersState {
     /// Returns whether the meta modifier is active.
     pub fn meta_key(&self) -> bool {
         self.intersects(Self::META)
+    }
+
+    /// Returns whether the hyper modifier is active.
+    pub fn hyper_key(&self) -> bool {
+        self.intersects(Self::HYPER)
     }
 }
 
