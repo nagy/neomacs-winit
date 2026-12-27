@@ -23,8 +23,8 @@ use x11_dl::xinput2::{
 };
 use x11_dl::xlib::{
     self, Window as XWindow, XAnyEvent, XClientMessageEvent, XConfigureEvent, XDestroyWindowEvent,
-    XEvent, XExposeEvent, XKeyEvent, XMapEvent, XPropertyEvent, XReparentEvent, XSelectionEvent,
-    XSelectionRequestEvent, XVisibilityEvent, XkbAnyEvent, XkbStateRec,
+    XEvent, XExposeEvent, XKeyEvent, XMapEvent, XMotionEvent, XPropertyEvent, XReparentEvent,
+    XSelectionEvent, XSelectionRequestEvent, XVisibilityEvent, XkbAnyEvent, XkbStateRec,
 };
 use x11rb::CURRENT_TIME;
 use x11rb::protocol::sync::{ConnectionExt, Int64};
@@ -206,6 +206,10 @@ impl EventProcessor {
             xlib::PropertyNotify => self.property_notify(xev.as_ref(), app),
             xlib::VisibilityNotify => self.visibility_notify(xev.as_ref(), app),
             xlib::Expose => self.expose(xev.as_ref()),
+            xlib::MotionNotify => {
+                let xev: &XMotionEvent = xev.as_ref();
+                self.core_mouse_motion(xev, app);
+            },
             // Note that in compose/pre-edit sequences, we'll always receive KeyRelease events.
             ty @ xlib::KeyPress | ty @ xlib::KeyRelease => {
                 let state = if ty == xlib::KeyPress {
@@ -1352,6 +1356,40 @@ impl EventProcessor {
             _ => return,
         };
 
+        app.window_event(&self.target, window_id, event);
+    }
+
+    /// Forward synthetic core `MotionNotify` events, as used by EXWM to
+    /// redirect pointer motion to an Emacs frame, into the pointer-motion path.
+    ///
+    /// Real pointer motion arrives through XInput2; only `send_event` motion is
+    /// accepted here so the two paths cannot deliver the same movement twice.
+    fn core_mouse_motion(&self, event: &XMotionEvent, app: &mut dyn ApplicationHandler) {
+        if event.send_event != xlib::True {
+            return;
+        }
+
+        let window = event.window as xproto::Window;
+        if !self.window_exists(window) {
+            return;
+        }
+
+        // Set the timestamp.
+        self.target.xconn.set_timestamp(event.time as xproto::Timestamp);
+
+        let window_id = mkwid(window);
+        let position = PhysicalPosition::new(event.x as f64, event.y as f64);
+        if let Some(window) = self.with_window(window, Arc::clone) {
+            window.shared_state_lock().cursor_pos = Some((position.x, position.y));
+        }
+
+        let event = WindowEvent::PointerMoved {
+            device_id: None,
+            primary: true,
+            position,
+            source: PointerSource::Mouse,
+            timestamp: Some(EventTimestamp::x11(event.time as u32)),
+        };
         app.window_event(&self.target, window_id, event);
     }
 
